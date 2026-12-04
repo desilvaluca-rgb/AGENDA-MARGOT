@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#6B2D48" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Agenda Margot" />
+  <title>Agenda Margot — Diario Privato, Note & Foto</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ===================================================================== -->
+  <!-- SCHERMATA DI BLOCCO PRIVATA (PASSWORD MINIMO 8 CARATTERI/CIFRE)       -->
+  <!-- ===================================================================== -->
+  <div id="lock-screen" class="lock-screen">
+    <div class="lock-card">
+      <div class="lock-monogram">M</div>
+      <h1 class="lock-title">Agenda Margot</h1>
+      <p class="lock-subtitle" id="lock-subtitle">Diario privato cifrato — Inserisci la tua password</p>
+
+      <form id="lock-form" autocomplete="off">
+        <div class="field-group">
+          <label for="lock-password">Password privata (minimo 8 caratteri/cifre)</label>
+          <div class="password-wrap">
+            <input type="password" id="lock-password" minlength="8" required placeholder="Almeno 8 cifre o caratteri..." />
+            <button type="button" class="btn-icon-inline" id="toggle-pass-vis" title="Mostra/Nascondi">👁️</button>
+          </div>
+          <div class="pass-meter" id="pass-meter">Lunghezza: <span id="pass-len">0</span>/8</div>
+        </div>
+
+        <div class="field-group hidden" id="lock-confirm-group">
+          <label for="lock-password-confirm">Conferma Password</label>
+          <input type="password" id="lock-password-confirm" minlength="8" placeholder="Ripeti la password..." />
+        </div>
+
+        <div id="lock-error" class="form-error hidden"></div>
+
+        <button type="submit" class="btn btn-primary btn-full" id="lock-submit-btn">
+          🔓 Sblocca Agenda Margot
+        </button>
+      </form>
+
+      <div class="lock-footer">
+        <span class="badge-crypto">🛡️ Cifratura locale AES-256-GCM</span>
+        <button type="button" class="btn-link" id="lock-import-backup-btn">📥 Ripristina da file backup .margot</button>
+        <input type="file" id="lock-import-file" accept=".margot,.json" class="hidden" />
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICAZIONE PRINCIPALE AGENDA MARGOT                                 -->
+  <!-- ===================================================================== -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- TOP BAR -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="brand-btn" id="brand-home-btn" title="Torna al calendario">
+          <span class="brand-monogram">M</span>
+          <span class="brand-text">
+            <strong>Agenda Margot</strong>
+            <small>Diario Privato</small>
+          </span>
+        </button>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-ghost" id="btn-today" title="Vai a Oggi">📅 Oggi</button>
+        <button type="button" class="btn btn-ghost" id="btn-search" title="Cerca in tutta l'agenda">🔍 Cerca</button>
+        <button type="button" class="btn btn-ghost btn-alerts" id="btn-alerts-panel" title="Promemoria e Notifiche">
+          🔔 Alert <span id="alerts-badge" class="badge-count hidden">0</span>
+        </button>
+        <button type="button" class="btn btn-ghost" id="btn-backup-panel" title="Backup cifrato e Password">💾 Backup</button>
+        <button type="button" class="btn btn-outline-danger" id="btn-lock-now" title="Blocca subito l'agenda">🔐 Blocca</button>
+      </div>
+    </header>
+
+    <!-- BANNER NOTIFICA ATTIVA -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- =================================================================== -->
+    <!-- VISTA 1: CALENDARIO ANNI -> MESI -> GIORNI                          -->
+    <!-- =================================================================== -->
+    <main id="calendar-view" class="main-container">
+      <section class="calendar-controls">
+        <div class="year-selector">
+          <button type="button" class="btn btn-icon" id="prev-year-btn" title="Anno precedente">◀</button>
+          <select id="year-select" class="year-select" aria-label="Seleziona Anno"></select>
+          <button type="button" class="btn btn-icon" id="next-year-btn" title="Anno successivo">▶</button>
+        </div>
+
+        <div class="month-pills" id="month-pills"></div>
+      </section>
+
+      <section class="calendar-card">
+        <div class="calendar-card-header">
+          <button type="button" class="btn btn-icon" id="prev-month-btn" title="Mese precedente">◀</button>
+          <h2 id="calendar-month-title" class="calendar-month-title">Dicembre 2026</h2>
+          <button type="button" class="btn btn-icon" id="next-month-btn" title="Mese successivo">▶</button>
+        </div>
+
+        <div class="weekdays-row">
+          <div>Lun</div><div>Mar</div><div>Mer</div><div>Gio</div><div>Ven</div><div>Sab</div><div>Dom</div>
+        </div>
+        <div id="calendar-grid" class="calendar-grid"></div>
+
+        <div class="calendar-legend">
+          <span><i class="dot dot-note"></i> Note scritte</span>
+          <span><i class="dot dot-photo"></i> Foto salvate</span>
+          <span><i class="dot dot-alert"></i> Alert attivo</span>
+          <span class="legend-hint">Clicca un giorno per aprire la sua pagina libera (senza orari)</span>
+        </div>
+      </section>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- VISTA 2: PAGINA DEL GIORNO (SENZA ORARI — NOTE LIBERE + FOTO)       -->
+    <!-- =================================================================== -->
+    <main id="day-view" class="main-container hidden">
+      <div class="day-header">
+        <button type="button" class="btn btn-ghost" id="btn-back-calendar">← Mese</button>
+        <div class="day-title-wrap">
+          <span id="day-weekday-label" class="day-weekday">Venerdì</span>
+          <h2 id="day-full-title" class="day-full-title">4 Dicembre 2026</h2>
+        </div>
+        <div class="day-nav-arrows">
+          <button type="button" class="btn btn-icon" id="btn-prev-day" title="Giorno precedente">◀</button>
+          <button type="button" class="btn btn-icon" id="btn-next-day" title="Giorno successivo">▶</button>
+        </div>
+      </div>
+
+      <div class="day-workspace">
+        <!-- =============================================================== -->
+        <!-- SEZIONE A: NOTE LIBERE CON CUT / COPY / PASTE / UNDO / ALERT    -->
+        <!-- =============================================================== -->
+        <section class="panel-card notes-panel">
+          <div class="panel-header">
+            <div>
+              <h3>✍️ Note del Giorno</h3>
+              <p class="panel-sub">Spazio libero senza orari — scrivi, modifica, sposta o imposta un alert</p>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-new-note">➕ Nuova Nota</button>
+          </div>
+
+          <!-- EDITOR NOTA ATTIVA -->
+          <div class="note-editor-box" id="note-editor-box">
+            <div class="note-editor-top">
+              <input type="text" id="note-title-input" class="input-title" placeholder="Titolo della nota (opzionale)..." />
+              <div class="color-swatches" id="note-color-swatches" title="Colore etichetta">
+                <button type="button" class="swatch active" data-color="ivory" style="background:#FFFDF9"></button>
+                <button type="button" class="swatch" data-color="rose" style="background:#FCE7EE"></button>
+                <button type="button" class="swatch" data-color="sage" style="background:#E8F3EC"></button>
+                <button type="button" class="swatch" data-color="gold" style="background:#FDF4DC"></button>
+                <button type="button" class="swatch" data-color="lavender" style="background:#EFEAFA"></button>
+              </div>
+            </div>
+
+            <!-- TOOLBAR COMPLETA: TAGLIA, COPIA, INCOLLA, ANNULLA, RIPETI, SELEZIONA -->
+            <div class="editor-toolbar">
+              <button type="button" class="tool-btn" id="tool-cut" title="Taglia testo selezionato (Ctrl+X)">✂️ Taglia</button>
+              <button type="button" class="tool-btn" id="tool-copy" title="Copia testo selezionato (Ctrl+C)">📋 Copia</button>
+              <button type="button" class="tool-btn" id="tool-paste" title="Incolla dagli appunti (Ctrl+V)">📥 Incolla</button>
+              <span class="tool-sep"></span>
+              <button type="button" class="tool-btn" id="tool-undo" title="Annulla (Ctrl+Z)">↩️ Annulla</button>
+              <button type="button" class="tool-btn" id="tool-redo" title="Ripeti (Ctrl+Y)">↪️ Ripeti</button>
+              <button type="button" class="tool-btn" id="tool-select-all" title="Seleziona tutto">☑️ Tutto</button>
+              <button type="button" class="tool-btn" id="tool-clear-text" title="Svuota testo">🧹 Pulisci</button>
+            </div>
+
+            <textarea id="note-body-input" class="note-textarea" rows="7" placeholder="Scrivi qui liberamente i tuoi pensieri, appuntamenti, promemoria o liste..."></textarea>
+
+            <div class="note-editor-actions">
+              <div class="editor-status" id="editor-status">Nuova nota</div>
+              <div class="editor-btns">
+                <button type="button" class="btn btn-ghost btn-sm hidden" id="btn-cancel-edit-note">Annulla modifica</button>
+                <button type="button" class="btn btn-gold btn-sm" id="btn-save-note-and-alert">💾 Salva + 🔔 Alert</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btn-save-note">💾 Salva Nota</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ELENCO NOTE SALVATE NEL GIORNO -->
+          <div id="notes-list" class="notes-list"></div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- SEZIONE B: FOTO DEL GIORNO (IMPORTA / ESPORTA / MODIFICA / SPOSTA) -->
+        <!-- =============================================================== -->
+        <section class="panel-card photos-panel">
+          <div class="panel-header">
+            <div>
+              <h3>📷 Foto del Giorno</h3>
+              <p class="panel-sub">Importa da Cellulare o Windows 11, modifica, sposta o esporta</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-export-all-photos" title="Scarica tutte le foto di questo giorno">⬇️ Esporta tutte</button>
+          </div>
+
+          <div class="photo-import-bar">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-import-photos">📁 Importa Foto (PC / Galleria)</button>
+            <button type="button" class="btn btn-gold btn-sm" id="btn-camera-photo">📸 Scatta Foto (Cellulare)</button>
+            <input type="file" id="input-photos-file" accept="image/*" multiple class="hidden" />
+            <input type="file" id="input-camera-file" accept="image/*" capture="environment" class="hidden" />
+          </div>
+
+          <div id="photo-dropzone" class="photo-dropzone">
+            <span>Trascina qui le foto da Windows 11, oppure incolla con <kbd>Ctrl+V</kbd></span>
+          </div>
+
+          <div id="photos-grid" class="photos-grid"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: EDITOR FOTO (RUOTA, CAPOVOLGI, FILTRI, DIDASCALIA)             -->
+  <!-- ===================================================================== -->
+  <div id="photo-editor-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3>🎨 Modifica Foto</h3>
+        <button type="button" class="btn-close" data-close-modal="photo-editor-modal">✕</button>
+      </div>
+      <div class="modal-body photo-editor-layout">
+        <div class="photo-canvas-wrap">
+          <canvas id="photo-editor-canvas"></canvas>
+        </div>
+        <div class="photo-controls-col">
+          <div class="field-group">
+            <label for="pe-caption">Didascalia foto</label>
+            <input type="text" id="pe-caption" placeholder="Scrivi una descrizione o ricordo..." />
+          </div>
+
+          <div class="pe-btn-row">
+            <button type="button" class="btn btn-ghost btn-sm" id="pe-rot-left">↺ Ruota -90°</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="pe-rot-right">↻ Ruota +90°</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="pe-flip-h">⇆ Specchia O</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="pe-flip-v">⇅ Specchia V</button>
+          </div>
+
+          <div class="field-group">
+            <label>Luminosità: <span id="pe-bright-val">100%</span></label>
+            <input type="range" id="pe-brightness" min="40" max="170" value="100" />
+          </div>
+          <div class="field-group">
+            <label>Contrasto: <span id="pe-contrast-val">100%</span></label>
+            <input type="range" id="pe-contrast" min="40" max="170" value="100" />
+          </div>
+          <div class="field-group">
+            <label>Saturazione: <span id="pe-sat-val">100%</span></label>
+            <input type="range" id="pe-saturate" min="0" max="200" value="100" />
+          </div>
+
+          <div class="pe-presets">
+            <button type="button" class="btn btn-ghost btn-xs" data-preset="normal">Originale</button>
+            <button type="button" class="btn btn-ghost btn-xs" data-preset="bw">Bianco & Nero</button>
+            <button type="button" class="btn btn-ghost btn-xs" data-preset="sepia">Vintage Seppia</button>
+            <button type="button" class="btn btn-ghost btn-xs" data-preset="warm">Caldo</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="photo-editor-modal">Annulla</button>
+        <button type="button" class="btn btn-primary" id="pe-save-btn">💾 Salva Modifiche Foto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: SPOSTA NOTA O FOTO IN UN ALTRO GIORNO                          -->
+  <!-- ===================================================================== -->
+  <div id="move-date-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="move-modal-title">📅 Sposta in un altro giorno</h3>
+        <button type="button" class="btn-close" data-close-modal="move-date-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="move-modal-desc" class="muted-text"></p>
+        <div class="field-group">
+          <label for="move-target-date">Scegli la nuova data</label>
+          <input type="date" id="move-target-date" />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-modal="move-date-modal">Annulla</button>
+        <button type="button" class="btn btn-primary" id="move-confirm-btn">✅ Sposta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: IMPOSTA NOTIFICA / ALERT PER UNA NOTA                          -->
+  <!-- ===================================================================== -->
+  <div id="alert-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3>🔔 Imposta Notifica su PC / Cellulare</h3>
+        <button type="button" class="btn-close" data-close-modal="alert-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="alert-note-preview" class="alert-preview-box"></p>
+        <div class="field-group">
+          <label for="alert-date-input">Data della notifica</label>
+          <input type="date" id="alert-date-input" />
+        </div>
+        <div class="field-group">
+          <label for="alert-time-input">Ora della notifica</label>
+          <input type="time" id="alert-time-input" value="09:00" />
+        </div>
+        <div class="field-group">
+          <label for="alert-msg-input">Testo breve dell'avviso (opzionale)</label>
+          <input type="text" id="alert-msg-input" placeholder="Es. Ricordati di chiamare..." />
+        </div>
+        <p class="tiny-hint">💡 Puoi attivare sia la notifica diretta del browser/app sia scaricare il file <strong>.ics</strong> per far suonare il promemoria sul cellulare o PC anche ad app chiusa.</p>
+      </div>
+      <div class="modal-footer modal-footer-wrap">
+        <button type="button" class="btn btn-outline-danger btn-sm hidden" id="alert-remove-btn">🗑️ Rimuovi Alert</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="alert-ics-btn">📅 Scarica .ics</button>
+        <button type="button" class="btn btn-primary btn-sm" id="alert-save-btn">🔔 Salva Notifica</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: PANNELLO TUTTI GLI ALERT & PROMEMORIA                          -->
+  <!-- ===================================================================== -->
+  <div id="alerts-panel-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3>🔔 Tutti i Promemoria & Alert</h3>
+        <button type="button" class="btn-close" data-close-modal="alerts-panel-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="notif-perm-bar" id="notif-perm-bar">
+          <span id="notif-perm-text">Stato notifiche dispositivo: controllo...</span>
+          <button type="button" class="btn btn-gold btn-xs" id="btn-enable-notifs">Attiva Notifiche</button>
+        </div>
+        <div id="all-alerts-list" class="alerts-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: RICERCA GLOBALE                                                -->
+  <!-- ===================================================================== -->
+  <div id="search-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3>🔍 Cerca in tutta l'Agenda</h3>
+        <button type="button" class="btn-close" data-close-modal="search-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <input type="search" id="global-search-input" class="search-input-lg" placeholder="Cerca parole nelle note o nelle didascalie delle foto..." />
+        <div id="global-search-results" class="search-results"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: BACKUP CIFRATO & CAMBIO PASSWORD                               -->
+  <!-- ===================================================================== -->
+  <div id="backup-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3>💾 Backup Cifrato & Sicurezza</h3>
+        <button type="button" class="btn-close" data-close-modal="backup-modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="security-box">
+          <h4>📦 Trasferisci o salva tutta l'agenda (Note + Foto + Alert)</h4>
+          <p class="muted-text">Il file <code>.margot</code> è cifrato con la tua password (AES-256-GCM). Puoi salvarlo su Google Drive, chiavetta USB o inviarlo tra Windows 11 e Cellulare.</p>
+          <div class="backup-btn-row">
+            <button type="button" class="btn btn-primary" id="btn-export-backup">⬇️ Scarica Backup Cifrato (.margot)</button>
+            <button type="button" class="btn btn-gold" id="btn-import-backup">📥 Importa Backup (.margot)</button>
+            <input type="file" id="input-import-backup" accept=".margot,.json" class="hidden" />
+          </div>
+        </div>
+
+        <hr class="divider" />
+
+        <div class="security-box">
+          <h4>🔑 Cambia Password Privata (minimo 8 caratteri/cifre)</h4>
+          <div class="field-group">
+            <label for="new-pass-1">Nuova password</label>
+            <input type="password" id="new-pass-1" minlength="8" placeholder="Almeno 8 caratteri o cifre..." />
+          </div>
+          <div class="field-group">
+            <label for="new-pass-2">Conferma nuova password</label>
+            <input type="password" id="new-pass-2" minlength="8" placeholder="Ripeti nuova password..." />
+          </div>
+          <button type="button" class="btn btn-ghost" id="btn-change-password">🔄 Aggiorna Password</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL: LIGHTBOX FOTO A SCHERMO INTERO                                 -->
+  <!-- ===================================================================== -->
+  <div id="lightbox-modal" class="modal-backdrop hidden">
+    <div class="lightbox-content">
+      <button type="button" class="lightbox-close" data-close-modal="lightbox-modal">✕</button>
+      <img id="lightbox-img" alt="Foto Agenda Margot" />
+      <div class="lightbox-bar">
+        <span id="lightbox-caption"></span>
+        <button type="button" class="btn btn-gold btn-sm" id="lightbox-download-btn">⬇️ Scarica Foto</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="crypto-db.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
